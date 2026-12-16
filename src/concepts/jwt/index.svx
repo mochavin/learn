@@ -1,0 +1,170 @@
+---
+title: JWT
+description: How a server issues a self-contained, signed JSON token so stateless services can verify who you are without a database lookup. Token structure, HMAC and asymmetric signatures, verification and pitfalls.
+category: Security
+tags: [authentication, authorization, jwt, jws, oauth, hmac, rsa, ecdsa, jwks, bearer, tokens, rfc 7519]
+order: 2
+updated: 2026-12-17
+---
+
+<script>
+  import AuthFlow from './AuthFlow.svelte';
+  import TokenBuilder from './TokenBuilder.svelte';
+  import SigningModes from './SigningModes.svelte';
+  import SessionVsJwt from './SessionVsJwt.svelte';
+</script>
+
+When you log in to an API, the server needs a way to recognize you on every follow-up request. Instead of storing a session row in a database and handing you an opaque ID, it can hand you a *JSON Web Token* (JWT): a small JSON object carrying your identity, signed with a cryptographic key so any service can verify it locally. Step through the flow below, then inspect how a token is built and checked.
+
+<AuthFlow />
+
+## The core idea
+
+A JWT (RFC 7519) is a compact, URL-safe way to represent *claims* between two parties. Nearly all JWTs in web APIs are *JWS* (JSON Web Signature, RFC 7515): signed, not encrypted.
+
+- *Self-contained*: the token carries the claims (`sub`, `exp`, `scope`) directly inside it, so an API server does not need to query a session store on every request.
+- *Tamper-evident*: a cryptographic signature binds the header and payload together. Changing a single character invalidates the signature.
+- *Not secret*: the header and payload are only Base64URL-encoded. Anyone holding the token can decode and read every claim. Confidentiality on the wire comes from TLS, not from JWT.
+
+## Anatomy of a token
+
+A signed JWT is three Base64URL-encoded strings separated by two dots:
+
+`header.payload.signature`
+
+Base64URL is standard Base64 with `+` replaced by `-`, `/` replaced by `_`, and trailing `=` padding removed so the string fits cleanly in HTTP headers and URLs without escaping. Build a real `HS256` token below using the browser's Web Crypto API, and try tampering with the payload or changing the key:
+
+<TokenBuilder />
+
+### 1. The header (JOSE header)
+
+The header is a small JSON object declaring how the token was signed:
+
+- `alg`: the signature algorithm, such as `HS256` (HMAC-SHA256), `RS256` (RSA-SHA256) or `ES256` (ECDSA on P-256).
+- `typ`: usually `"JWT"`.
+- `kid`: optional *key ID*, telling the verifier which public key to pick when the issuer has more than one active key.
+
+### 2. The payload (claims)
+
+The payload is a JSON object of *claims* - statements about the user and the token itself. RFC 7519 defines a handful of standard registered claim names (all three letters long to keep tokens compact):
+
+| Claim | Name | Purpose |
+|---|---|---|
+| `iss` | Issuer | Who minted the token (for example `https://auth.example.com`). |
+| `sub` | Subject | Who the token is about (usually a stable user ID). |
+| `aud` | Audience | Which API or service is meant to accept the token. |
+| `exp` | Expiration Time | Unix timestamp (seconds) after which the token must be rejected. |
+| `nbf` | Not Before | Unix timestamp before which the token is not yet valid. |
+| `iat` | Issued At | Unix timestamp when the token was minted. |
+| `jti` | JWT ID | Unique identifier for the token, useful for one-time tokens or replay tracking. |
+
+Applications add their own claims alongside these, such as `role` or `scope`. Keep payloads small: the token rides on every HTTP request in the `Authorization` header.
+
+### 3. The signature
+
+The issuer takes the exact ASCII string `base64url(header) + "." + base64url(payload)` and signs it. Signing the encoded string (including the dot) guarantees that neither the header nor the payload can be altered, and that bytes cannot be shifted across the boundary between them.
+
+## Symmetric vs asymmetric signing
+
+Choosing between `HS256` and `ES256`/`RS256` is not just a cryptography detail. It decides which services have to be trusted with the ability to *mint* tokens.
+
+<SigningModes />
+
+With *HS256* (HMAC-SHA256), one shared secret both signs and verifies. It is fast and simple when a single backend issues and verifies its own tokens. In a system with multiple services, however, every verifier gets a copy of the secret, which means any compromised verifier can forge tokens for every other service.
+
+With *ES256* (ECDSA P-256) or *RS256* (RSA), only the auth server holds the private signing key. Verifiers fetch the public key from a standard discovery document, typically `/.well-known/jwks.json`, and cache it. They can verify signatures locally, never forge them. Key rotation is smooth too: the auth server publishes the new public key under a new `kid`, starts signing with it, and removes the old public key once previously issued tokens have expired.
+
+## Sessions vs JWTs
+
+Stateless verification is the main reason teams reach for JWTs, and revocation is the main trade-off. Toggle between a normal request and a logout below:
+
+<SessionVsJwt />
+
+Because a stateless API does not consult a database, it has no way to know that a user logged out five seconds ago. The standard pattern is to pair two tokens:
+
+1. A *short-lived access JWT* (5 to 15 minutes) verified statelessly by API servers.
+2. A *longer-lived refresh token* stored in a database on the auth server. When the access JWT expires, the client trades the refresh token for a fresh access JWT. Revoking a user means revoking their refresh token, capping the exposure window to the access token's short lifetime.
+
+If your application needs instant global revocation on every request and already runs a fast shared cache like Redis, a plain opaque session cookie is often simpler and safer than a JWT.
+
+## Common pitfalls
+
+Most JWT vulnerabilities come not from weak math, but from how verifiers check the token.
+
+- *Trusting the `alg` header.* The classic `alg: "none"` attack strips the signature and sets `alg` to `"none"`. A related attack, *algorithm confusion*, takes an issuer's public RSA key (which is public!) and uses it as an `HS256` HMAC secret. Always pin the allowed algorithm(s) in server configuration and reject everything else.
+- *Skipping `iss` and `aud` checks.* A valid signature only proves *some* token was signed by *that* key. Without checking `aud`, a token minted for one API can be replayed against another API that shares the same identity provider.
+- *Putting secrets in the payload.* Base64URL is not encryption. If you actually need encrypted claims, that is *JWE* (JSON Web Encryption, RFC 7516), which is a different five-part format.
+- *Storing tokens in `localStorage`.* Any cross-site scripting (XSS) bug on your page can read `localStorage` and exfiltrate the token. Prefer `HttpOnly`, `Secure`, `SameSite` cookies for browser apps, or keep short-lived access tokens in memory.
+- *Long-lived tokens with no revocation plan.* A 30-day stateless JWT is a 30-day skeleton key if stolen. Keep `exp` short.
+
+## In Node.js
+
+In Node.js, [jose](https://github.com/panva/jose) is the modern, zero-dependency JWT library (built on Web Crypto, works in Node.js, Bun, Deno and edge runtimes; [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken) is the older classic alternative).
+
+### Signing and verifying with HS256
+
+Install with `npm install jose`. Always pin `algorithms`, `issuer` and `audience` when verifying, and keep `setExpirationTime` short:
+
+```js
+import { SignJWT, jwtVerify } from 'jose';
+
+const secret = new TextEncoder().encode(process.env.JWT_SECRET);
+
+// 1. Auth server: sign a short-lived access token
+const token = await new SignJWT({ role: 'user' })
+  .setProtectedHeader({ alg: 'HS256' })
+  .setSubject('user_42')
+  .setIssuer('https://auth.example.com')
+  .setAudience('https://api.example.com')
+  .setIssuedAt()
+  .setExpirationTime('15m')
+  .sign(secret);
+
+// 2. API server: verify signature and claims locally (no DB lookup)
+const { payload } = await jwtVerify(token, secret, {
+  algorithms: ['HS256'], // pinned: blocks alg=none and key confusion
+  issuer: 'https://auth.example.com',
+  audience: 'https://api.example.com',
+});
+
+console.log(payload.sub, payload.role); // "user_42" "user"
+```
+
+### Asymmetric signing with ES256 and JWKS
+
+Across multiple microservices, the auth server signs with a private key (tagging the header with `kid`), and each API verifies using the public JWKS endpoint:
+
+```js
+import { SignJWT, jwtVerify, createRemoteJWKSet, importPKCS8 } from 'jose';
+
+// Auth server: sign with private key
+const privateKey = await importPKCS8(process.env.JWT_PRIVATE_PEM, 'ES256');
+const token = await new SignJWT({ scope: 'orders:read' })
+  .setProtectedHeader({ alg: 'ES256', kid: 'k1' })
+  .setSubject('user_42')
+  .setIssuer('https://auth.example.com')
+  .setAudience('https://api.example.com')
+  .setExpirationTime('15m')
+  .sign(privateKey);
+
+// API server: fetch and cache public keys automatically via kid
+const JWKS = createRemoteJWKSet(
+  new URL('https://auth.example.com/.well-known/jwks.json'),
+);
+
+const { payload } = await jwtVerify(token, JWKS, {
+  algorithms: ['ES256'],
+  issuer: 'https://auth.example.com',
+  audience: 'https://api.example.com',
+});
+```
+
+If the token is expired, tampered with, signed with the wrong algorithm, or minted for a different audience, `jwtVerify` throws a typed error and the API responds with `401 Unauthorized`.
+
+## Further reading
+
+- [RFC 7519](https://www.rfc-editor.org/rfc/rfc7519): JSON Web Token (JWT). Short and readable.
+- [RFC 7515](https://www.rfc-editor.org/rfc/rfc7515): JSON Web Signature (JWS), defining the compact `header.payload.signature` format.
+- [RFC 7517](https://www.rfc-editor.org/rfc/rfc7517): JSON Web Key (JWK) and JWKS sets.
+- [RFC 8725](https://www.rfc-editor.org/rfc/rfc8725): JSON Web Token Best Current Practices, covering algorithm pinning, `iss`/`aud` validation and common attacks.
+- [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750): OAuth 2.0 Bearer Token Usage (`Authorization: Bearer`).
