@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Fan-out goroutines feeding through a channel pipe and converging to results. -->
+  <!-- Main goroutine box -->
+  <rect x="26" y="78" width="44" height="44" rx="6" stroke="currentColor" stroke-width="1.5"/>
+  <circle cx="48" cy="100" r="5" stroke="currentColor" stroke-width="1.5"/>
+
+  <!-- Channel pipe -->
+  <rect x="96" y="88" width="54" height="24" rx="12" stroke="var(--accent)" stroke-width="1.75"/>
+  <circle cx="111" cy="100" r="3.5" fill="var(--accent)"/>
+  <circle cx="123" cy="100" r="3.5" fill="var(--accent)" fill-opacity=".55"/>
+  <circle cx="135" cy="100" r="3.5" fill="var(--accent)" fill-opacity=".25"/>
+
+  <!-- Connector main -> channel -->
+  <path d="M70 100h24" stroke="var(--accent)" stroke-width="1.5"/>
+  <path d="M89 96l5 4-5 4" stroke="var(--accent)" stroke-width="1.5"/>
+
+  <!-- Fan-out to three worker goroutines -->
+  <path d="M150 100c18 0 18-44 38-44" stroke="currentColor" stroke-opacity=".5" stroke-width="1.4"/>
+  <path d="M150 100h38" stroke="var(--accent)" stroke-width="1.6"/>
+  <path d="M150 100c18 0 18 44 38 44" stroke="currentColor" stroke-opacity=".5" stroke-width="1.4"/>
+
+  <!-- Worker nodes -->
+  <rect x="190" y="42" width="42" height="28" rx="6" stroke="currentColor" stroke-width="1.5"/>
+  <path d="M202 56h18" stroke="currentColor" stroke-opacity=".5" stroke-width="1.5"/>
+
+  <rect x="190" y="86" width="42" height="28" rx="6" stroke="var(--accent)" stroke-width="1.75"/>
+  <path d="M202 100h18" stroke="var(--accent)" stroke-width="1.5"/>
+
+  <rect x="190" y="130" width="42" height="28" rx="6" stroke="currentColor" stroke-width="1.5"/>
+  <path d="M202 144h18" stroke="currentColor" stroke-opacity=".5" stroke-width="1.5"/>
+
+  <!-- Fan-in to collector -->
+  <path d="M232 56c18 0 18 44 36 44" stroke="currentColor" stroke-opacity=".5" stroke-width="1.4"/>
+  <path d="M232 100h36" stroke="var(--accent)" stroke-width="1.6"/>
+  <path d="M232 144c18 0 18-44 36-44" stroke="currentColor" stroke-opacity=".5" stroke-width="1.4"/>
+
+  <!-- Collector node -->
+  <circle cx="282" cy="100" r="14" stroke="currentColor" stroke-width="1.5"/>
+  <path d="M277 100l3.5 3.5 6.5-7" stroke="var(--accent)" stroke-width="1.75"/>
+</svg>
