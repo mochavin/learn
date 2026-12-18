@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Forward connections (left to right) -->
+  <path d="M74 62 L144 62 M74 62 L144 128 M74 128 L144 62 M74 128 L144 128" stroke="currentColor" stroke-opacity=".35" stroke-width="1.35"/>
+  <path d="M176 62 L242 95 M176 128 L242 95" stroke="currentColor" stroke-opacity=".35" stroke-width="1.35"/>
+
+  <!-- Nodes: input layer, hidden layer, scalar loss -->
+  <circle cx="58" cy="62" r="14" stroke="currentColor" stroke-width="1.5"/>
+  <circle cx="58" cy="128" r="14" stroke="currentColor" stroke-width="1.5"/>
+  <circle cx="160" cy="62" r="14" stroke="currentColor" stroke-width="1.5"/>
+  <circle cx="160" cy="128" r="14" stroke="currentColor" stroke-width="1.5"/>
+  <rect x="242" y="79" width="32" height="32" rx="6" stroke="var(--accent)" stroke-width="1.75"/>
+
+  <!-- Reverse-mode gradient sweep (accent dashed arc from loss back to inputs) -->
+  <path d="M258 122 C240 166, 90 174, 58 152" stroke="var(--accent)" stroke-width="1.75" stroke-dasharray="4 4"/>
+  <path d="M66 151 L56 151 L60 160" stroke="var(--accent)" stroke-width="1.75"/>
+</svg>

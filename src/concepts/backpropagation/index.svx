@@ -1,0 +1,177 @@
+---
+title: Backpropagation
+description: How neural networks turn a scalar loss into exact weight updates by walking a computational graph in reverse. Chain rule, local gradients, matrix layers and vanishing gradients.
+category: Machine Learning
+tags: [neural networks, backpropagation, backprop, deep learning, gradient descent, chain rule, computational graph, vanishing gradient, autograd]
+order: 4
+updated: 2026-12-18
+---
+
+<script>
+  import TrainingStep from './TrainingStep.svelte';
+  import ReverseVsForward from './ReverseVsForward.svelte';
+  import MatrixLayer from './MatrixLayer.svelte';
+  import GradientHealth from './GradientHealth.svelte';
+</script>
+
+Training a neural network means adjusting millions of weights so its predictions move closer to the training targets. *Backpropagation* is the algorithm that computes, in a single reverse sweep from the loss back to the inputs, the exact partial derivative of the loss with respect to every weight in the network. Step through one complete training iteration below, then see why it walks backward, how it scales to matrices, and how gradients can vanish or explode.
+
+<TrainingStep />
+
+## The core idea
+
+Every training iteration has three distinct stages. Mixing up the second and third is one of the most common points of confusion when learning neural networks:
+
+- *Forward pass*: push input `x` through the network to get a prediction `a`, then evaluate a scalar *loss* `L` that measures how far `a` is from the target `y`. Every operation caches its inputs in memory.
+- *Backward pass (backpropagation)*: starting at `dL/dL = 1`, apply the chain rule from output to input to compute the gradient `dL/dw` for every learnable parameter `w`. Backpropagation *does not change any weights*; it only computes derivatives.
+- *Parameter update (gradient descent)*: the optimizer uses those gradients to nudge each weight in the opposite direction: `w_new = w - lr * (dL/dw)`.
+
+## The computational graph and local rules
+
+A neural network is just a long composition of simple operations: multiply, add, ReLU, matrix product, loss. If you draw each operation as a node and each value as an edge, you get a *computational graph*.
+
+The beauty of a computational graph is that *no node needs to know the rest of the network*. Every node follows the exact same chain rule formula:
+
+```
+downstream_gradient = upstream_gradient * local_derivative
+```
+
+Suppose a node computes `out = f(u, v)`. During the backward pass, the next node hands it the *upstream gradient* `dL/dout`. The node multiplies that number by its own *local derivative* (`dout/du` and `dout/dv`) and passes the results backward:
+
+```
+dL/du = (dL/dout) * (dout/du)
+dL/dv = (dL/dout) * (dout/dv)
+```
+
+That single rule reduces almost all of deep learning to four elementary gates:
+
+| Gate | Forward formula | Local derivative | Backward behavior |
+|---|---|---|---|
+| Add | `z = p + b` | `dz/dp = 1`, `dz/db = 1` | *Distributor*: copies upstream gradient `dL/dz` unchanged to both inputs. |
+| Multiply | `p = w * x` | `dp/dw = x`, `dp/dx = w` | *Switcher*: multiplies upstream gradient by the _other_ cached input. |
+| ReLU | `a = max(0, z)` | `1` if `z > 0`, else `0` | *Valve*: passes upstream gradient through if open, blocks it (`0`) if closed. |
+| Half-MSE Loss | `L = 0.5 * (a - y)^2` | `dL/da = a - y` | *Error seed*: positive when prediction `a` is too high, negative when too low. |
+
+If a single value fans out to two branches in the forward pass, its total gradient in the backward pass is simply the *sum* of the gradients arriving from each branch (the multivariable chain rule).
+
+Notice why training uses much more GPU memory than inference: the multiply gate needs `x` to compute `dL/dw = (dL/dp) * x`, and ReLU needs to know whether `z > 0`. Frameworks therefore store intermediate forward activations until the backward pass consumes them.
+
+## Why backpropagation walks backward
+
+If you already know the chain rule, a natural question is: why walk *backward* from the loss to the weights, instead of computing how each weight affects the loss from *front to back*?
+
+The answer comes down to the shape of the problem. A neural network maps *millions of weights* (inputs to the differentiation) down to *one scalar loss* (a single output). Toggle between the two directions below:
+
+<ReverseVsForward />
+
+- *Forward-mode differentiation* picks one weight `w_i` and pushes `d(...)/dw_i` forward through the network to `L`. One full pass gives you only *one* gradient `dL/dw_i`. For `N` weights, you need `N` separate passes.
+- *Reverse-mode differentiation (backpropagation)* starts from the single scalar `L` and pushes `dL/d(...)` backward. Intermediate gradients like `dL/dh1` are computed *once* and reused by every weight upstream of `h1`. All `N` gradients arrive in *1 pass*.
+
+For a model with 1,000,000 weights, reverse mode is roughly a million times faster than forward mode. Backpropagation is simply reverse-mode automatic differentiation applied to a scalar loss function.
+
+## From gradients to weight updates
+
+Once backpropagation finishes, every weight `w` has a number `dL/dw` attached to it. That derivative tells you the *slope* of the loss with respect to `w`:
+
+- If `dL/dw > 0`, increasing `w` increases the loss. To reduce the loss, we must *decrease* `w`.
+- If `dL/dw < 0`, increasing `w` decreases the loss. To reduce the loss, we must *increase* `w`.
+- The magnitude `|dL/dw|` tells you how sensitive the loss is to `w`.
+
+*Gradient descent* turns that sign and magnitude into a concrete update:
+
+```
+w_new = w - lr * (dL/dw)
+b_new = b - lr * (dL/db)
+```
+
+Here `lr` is the *learning rate* (a small positive constant such as `0.01` or `0.001`). Subtracting `lr * (dL/dw)` always moves downhill:
+
+- In the hero example, `dL/dw = +0.80` (loss rises if `w` grows). With `lr = 0.1`, `w` drops from `0.80` to `0.72`.
+- That single step moves the prediction `a` from `1.40` down to `1.20` (closer to target `y = 1.0`), cutting the loss from `0.08` to `0.02`.
+
+Choosing `lr` is a trade-off. If `lr` is too small, training crawls. If `lr` is too large, each step overshoots the bottom of the valley and the loss bounces higher instead of lower. Modern optimizers like *SGD with momentum* and *Adam* still start from the exact same `dL/dw` produced by backpropagation; they just smooth and rescale the step size per parameter.
+
+## Scaling to a full layer and mini-batches
+
+Real networks do not run one scalar neuron on one example at a time. A dense (linear) layer processes a *mini-batch* of `B` examples simultaneously, mapping `D_in` input features to `D_out` output neurons using matrices:
+
+```
+Z = X @ W + b
+```
+
+Here `X` has shape `(B, D_in)`, `W` has shape `(D_in, D_out)`, `b` has shape `(1, D_out)`, and `Z` has shape `(B, D_out)`. When the upstream gradient `dZ = dL/dZ` (also shape `(B, D_out)`) arrives from the next layer, we need three gradients: `dW`, `dX` and `db`.
+
+Switch between the four operations below to inspect the exact numbers and shapes:
+
+<MatrixLayer />
+
+You never have to memorize where the transposes go if you remember one rule: *every gradient must have the exact same shape as the variable it differentiates*.
+
+1. *Weight gradient `dW`*: must match `W`, shape `(D_in, D_out)`. The only matrix product of `X (B, D_in)` and `dZ (B, D_out)` with that shape is `dW = X^T @ dZ`, which multiplies `(D_in, B) @ (B, D_out)`. Notice that summing over the inner dimension `B` automatically adds the gradient contributions from all `B` examples in the mini-batch.
+2. *Input gradient `dX`*: must match `X`, shape `(B, D_in)`. The only product of `dZ (B, D_out)` and `W (D_in, D_out)` with that shape is `dX = dZ @ W^T`, multiplying `(B, D_out) @ (D_out, D_in)`. This `dX` becomes the upstream gradient for the previous layer.
+3. *Bias gradient `db`*: must match `b`, shape `(1, D_out)`. Because `b` was broadcast (copied) to all `B` rows in forward, its gradients sum across all `B` rows in backward: `db = sum_rows(dZ)`.
+
+In practice, when the loss averages over the mini-batch (`L = (1/B) * sum L_i`), the `1/B` factor enters at the loss node and automatically scales `dZ`, `dW` and `db` by `1/B`.
+
+## Vanishing, exploding, and dead gradients
+
+In an `L`-layer network, the chain rule multiplies local derivatives all the way from the loss back to layer 1:
+
+```
+dL/dz_1 = (dL/dz_L) * (dz_L/dz_{L-1}) * ... * (dz_2/dz_1)
+```
+
+Each hop multiplies the running gradient by a weight factor and an activation derivative `f'(z)`. Multiplying the same kind of number `L` times behaves exponentially. Experiment with an 8-layer chain below:
+
+<GradientHealth />
+
+- *Vanishing gradients*: classic activations like `sigmoid(z) = 1 / (1 + e^-z)` squash large inputs flat. Its derivative `sigmoid(z) * (1 - sigmoid(z))` is at most `0.25` (at `z = 0`) and approaches `0` at the tails. Multiplying by `0.25` across 8 layers shrinks the gradient by `0.25^8 = 0.000015`. Early layers receive almost zero signal and barely train.
+- *Exploding gradients*: if layer weights are initialized too large so the average multiplier exceeds `1`, repeated multiplication grows exponentially (`1.6^8 = 43`, and `1.6^30 = 1.3 million`). Weight updates blow up, loss spikes, and floating-point values overflow to `NaN`.
+- *Dead ReLU*: ReLU fixes sigmoid's `0.25` ceiling by having slope `1` for `z > 0`. However, if a neuron's weights shift so `z <= 0` for every training example, its local derivative is `0`, its gradient is permanently `0`, and it can never recover.
+
+Modern architectures combine several defenses to keep gradients near order `1`:
+
+- *Activations*: ReLU, Leaky ReLU or GELU avoid saturating on positive inputs.
+- *Careful initialization*: He initialization (for ReLU) and Xavier/Glorot initialization (for tanh/sigmoid) scale initial weights by `1 / sqrt(D_in)` so signal and gradient variance stay close to `1` across layers.
+- *Residual connections*: skip paths `y = F(x) + x` insert an add gate across blocks. Because an add gate copies the upstream gradient straight through (`dy/dx = F'(x) + 1`), gradients have an unobstructed highway all the way back to layer 1.
+- *Normalization and clipping*: LayerNorm and BatchNorm keep pre-activations in well-behaved ranges; gradient clipping caps the gradient norm so occasional spikes cannot derail training.
+
+## In code
+
+In PyTorch (or any modern autograd engine), the computational graph is built automatically during the forward pass. Notice how cleanly the three stages from this page map to three lines of code:
+
+```python
+import torch
+
+# Single neuron matching the hero figure
+x = torch.tensor(2.0)
+y = torch.tensor(1.0)
+w = torch.tensor(0.8, requires_grad=True)
+b = torch.tensor(-0.2, requires_grad=True)
+
+# 1. Forward pass (builds graph and caches x, w, z)
+z = w * x + b
+a = torch.relu(z)
+loss = 0.5 * (a - y) ** 2          # 0.08
+
+# 2. Backward pass (backpropagation: computes gradients only)
+loss.backward()
+print(w.grad.item(), b.grad.item()) # 0.8, 0.4
+
+# 3. Parameter update (gradient descent: changes weights)
+lr = 0.1
+with torch.no_grad():
+    w -= lr * w.grad                # 0.72
+    b -= lr * b.grad                # -0.24
+    w.grad.zero_()                  # clear gradients before next step
+    b.grad.zero_()
+```
+
+Notice the last two lines: PyTorch *accumulates* (adds) gradients into `.grad` by default (which is useful when a parameter is reused across branches or gradient accumulation steps), so you must zero them before the next iteration.
+
+## Further reading
+
+- [Learning representations by back-propagating errors](https://www.nature.com/articles/323533a0) (Rumelhart, Hinton, Williams, 1986) - the landmark paper that popularized backpropagation for training multi-layer neural networks.
+- [Automatic Differentiation in Machine Learning: a Survey](https://arxiv.org/abs/1502.05767) (Baydin, Pearlmutter, Radul, Siskind, 2018) - the definitive comparison of forward-mode and reverse-mode automatic differentiation.
+- [CS231n: Backpropagation, Intuitions](https://cs231n.github.io/optimization-2/) - Stanford's classic notes on computational graphs, local gates and matrix gradients.
+- [micrograd](https://github.com/karpathy/micrograd) (Andrej Karpathy) - a tiny, readable scalar autograd engine in ~100 lines of Python.
