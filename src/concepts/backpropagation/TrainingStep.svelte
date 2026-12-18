@@ -1,6 +1,7 @@
 <script>
   import Figure from '$lib/components/Figure.svelte';
   import Stepper from '$lib/components/Stepper.svelte';
+  import Math from '$lib/components/Math.svelte';
   import { Diagram, Node, Arrow } from '$lib/diagram';
   import { Steps } from '$lib/steps.svelte.js';
   import { info } from '$lib/info/info.svelte.js';
@@ -358,23 +359,61 @@
       <div class="formula-box" use:info={s === 7 ? INFO.update : s >= 5 ? INFO.mul : INFO.loss}>
         <div class="eyebrow">Exact equations</div>
         {#if s <= 4}
-          <div class="eq mono">p = w * x = 0.8 * 2.0 = 1.6</div>
-          <div class="eq mono">z = p + b = 1.6 - 0.2 = 1.4</div>
-          <div class="eq mono">a = ReLU(1.4) = 1.4</div>
-          <div class="eq mono">L = 0.5 * (1.4 - 1.0)^2 = 0.08</div>
+          <div class="eq-pair">
+            <Math tex={String.raw`p = w \cdot x = 0.8 \times 2.0 = 1.6`} />
+            <span class="eq mono">p = w * x = 1.6</span>
+          </div>
+          <div class="eq-pair">
+            <Math tex={String.raw`z = p + b = 1.6 - 0.2 = 1.4`} />
+            <span class="eq mono">z = p + b = 1.4</span>
+          </div>
+          <div class="eq-pair">
+            <Math tex={String.raw`a = \mathrm{ReLU}(1.4) = 1.4`} />
+            <span class="eq mono">a = max(0, z) = 1.4</span>
+          </div>
+          <div class="eq-pair">
+            <Math tex={String.raw`L = \tfrac{1}{2}(a - y)^2 = \tfrac{1}{2}(1.4 - 1.0)^2 = 0.08`} />
+            <span class="eq mono">L = 0.5 * (a - y)^2 = 0.08</span>
+          </div>
         {:else if s === 5}
-          <div class="eq mono accent">dL/da = a - y = 1.4 - 1.0 = +0.4</div>
-          <div class="eq mono accent">da/dz = 1 (because z = 1.4 &gt; 0)</div>
-          <div class="eq mono accent">dL/dz = (dL/da) * (da/dz) = +0.4</div>
+          <div class="eq-pair">
+            <Math accent tex={String.raw`\frac{\partial L}{\partial a} = a - y = 1.4 - 1.0 = +0.4`} />
+            <span class="eq mono">dL/da = a - y = +0.4</span>
+          </div>
+          <div class="eq-pair">
+            <Math accent tex={String.raw`\frac{\partial a}{\partial z} = 1 \quad (z = 1.4 > 0)`} />
+            <span class="eq mono">da/dz = 1 (z &gt; 0)</span>
+          </div>
+          <div class="eq-pair">
+            <Math accent tex={String.raw`\frac{\partial L}{\partial z} = \frac{\partial L}{\partial a}\frac{\partial a}{\partial z} = +0.4`} />
+            <span class="eq mono">dL/dz = (dL/da) * (da/dz) = +0.4</span>
+          </div>
         {:else if s === 6}
-          <div class="eq mono accent">dL/db = (dL/dz) * 1 = +0.4</div>
-          <div class="eq mono accent">dL/dp = (dL/dz) * 1 = +0.4</div>
-          <div class="eq mono accent">dL/dw = (dL/dp) * x = 0.4 * 2.0 = +0.8</div>
+          <div class="eq-pair">
+            <Math accent tex={String.raw`\frac{\partial L}{\partial b} = \frac{\partial L}{\partial z} \cdot 1 = +0.4`} />
+            <span class="eq mono">dL/db = (dL/dz) * 1 = +0.4</span>
+          </div>
+          <div class="eq-pair">
+            <Math accent tex={String.raw`\frac{\partial L}{\partial p} = \frac{\partial L}{\partial z} \cdot 1 = +0.4`} />
+            <span class="eq mono">dL/dp = (dL/dz) * 1 = +0.4</span>
+          </div>
+          <div class="eq-pair">
+            <Math accent tex={String.raw`\frac{\partial L}{\partial w} = \frac{\partial L}{\partial p} \cdot x = 0.4 \times 2.0 = +0.8`} />
+            <span class="eq mono">dL/dw = (dL/dp) * x = +0.8</span>
+          </div>
         {:else}
-          <div class="eq mono accent">w_new = 0.80 - 0.1 * (+0.80) = 0.72</div>
-          <div class="eq mono accent">b_new = -0.20 - 0.1 * (+0.40) = -0.24</div>
-          <div class="eq mono">a_new = 0.72 * 2.0 - 0.24 = 1.20</div>
-          <div class="eq mono">L_new = 0.5 * (1.20 - 1.0)^2 = 0.02</div>
+          <div class="eq-pair">
+            <Math accent tex={String.raw`w_{\text{new}} = w - \eta\frac{\partial L}{\partial w} = 0.80 - 0.1(0.80) = 0.72`} />
+            <span class="eq mono">w_new = 0.80 - 0.1 * 0.80 = 0.72</span>
+          </div>
+          <div class="eq-pair">
+            <Math accent tex={String.raw`b_{\text{new}} = b - \eta\frac{\partial L}{\partial b} = -0.20 - 0.1(0.40) = -0.24`} />
+            <span class="eq mono">b_new = -0.20 - 0.1 * 0.40 = -0.24</span>
+          </div>
+          <div class="eq-pair">
+            <Math tex={String.raw`L_{\text{new}} = \tfrac{1}{2}(1.20 - 1.0)^2 = 0.02`} />
+            <span class="eq mono">a_new = 1.20, L_new = 0.02</span>
+          </div>
         {/if}
       </div>
     </div>
@@ -429,14 +468,16 @@
     background: var(--surface);
     display: flex;
     flex-direction: column;
-    gap: var(--s-1);
+    gap: var(--s-2);
+    overflow-x: auto;
+  }
+  .eq-pair {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
   }
   .eq {
-    font-size: var(--text-xs);
-    color: var(--fg-muted);
-  }
-  .eq.accent {
-    color: var(--accent);
-    font-weight: 550;
+    font-size: 11px;
+    color: var(--fg-subtle);
   }
 </style>

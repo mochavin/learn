@@ -1,5 +1,6 @@
 <script>
   import Figure from '$lib/components/Figure.svelte';
+  import Math from '$lib/components/Math.svelte';
   import { info } from '$lib/info/info.svelte.js';
 
   const LAYERS = 8;
@@ -149,6 +150,10 @@
   {/snippet}
 
   <div class="sim">
+    <div class="chain-eq">
+      <Math tex={String.raw`\left|\frac{\partial L}{\partial z_1}\right| = \left|\frac{\partial L}{\partial z_8}\right| \prod_{k=1}^{8} \left|w_k \, f'(z_k)\right|`} />
+    </div>
+
     <div class="direction-note mono">
       <span>Input (Layer 1)</span>
       <span>&lt;-- backward chain multiplication --</span>
@@ -220,6 +225,13 @@
     display: flex;
     flex-direction: column;
     gap: var(--s-3);
+  }
+  .chain-eq {
+    padding: var(--s-2) var(--s-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow-x: auto;
   }
   .direction-note {
     display: flex;

@@ -1,5 +1,6 @@
 <script>
   import Figure from '$lib/components/Figure.svelte';
+  import Math from '$lib/components/Math.svelte';
   import { info } from '$lib/info/info.svelte.js';
 
   // Concrete mini-batch: B = 2 examples, D_in = 3 features, D_out = 2 neurons.
@@ -62,24 +63,28 @@
     {
       id: 'forward',
       label: 'Forward: Z = X W + b',
+      tex: String.raw`\mathbf{Z} = \mathbf{X}\mathbf{W} + \mathbf{b}`,
       formula: 'Z (B x D_out) = X (B x D_in) @ W (D_in x D_out) + b (1 x D_out)',
       rule: 'Each row of X is one training example; each column of W is one neuron. Matrix multiplication computes all B examples across all D_out neurons in one GPU call.',
     },
     {
       id: 'dW',
       label: 'Weight grad: dW = X^T dZ',
+      tex: String.raw`\frac{\partial L}{\partial \mathbf{W}} = \mathbf{X}^\top \frac{\partial L}{\partial \mathbf{Z}}`,
       formula: 'dW (D_in x D_out) = X^T (D_in x B) @ dZ (B x D_out)',
       rule: 'Shape check: dW must match W (3 x 2). Transposing X puts the batch dimension B in the middle so it sums gradients across all examples in the mini-batch.',
     },
     {
       id: 'dX',
       label: 'Input grad: dX = dZ W^T',
+      tex: String.raw`\frac{\partial L}{\partial \mathbf{X}} = \frac{\partial L}{\partial \mathbf{Z}}\mathbf{W}^\top`,
       formula: 'dX (B x D_in) = dZ (B x D_out) @ W^T (D_out x D_in)',
       rule: 'Shape check: dX must match X (2 x 3). Transposing W aligns D_out in the middle and sends the error signal backward to the previous layer.',
     },
     {
       id: 'db',
       label: 'Bias grad: db = sum(dZ)',
+      tex: String.raw`\frac{\partial L}{\partial \mathbf{b}} = \sum_{i=1}^{B} \frac{\partial L}{\partial \mathbf{Z}_{i,:}}`,
       formula: 'db (1 x D_out) = sum_rows(dZ (B x D_out))',
       rule: 'During forward, the same bias row b was broadcast (added) to every example in the batch. During backward, all B upstream gradients add up into one row of shape (1 x 2).',
     },
@@ -222,6 +227,9 @@
     </div>
 
     <div class="note-box" aria-live="polite">
+      <div class="math-line">
+        <Math accent tex={current.tex} />
+      </div>
       <div class="formula mono">{current.formula}</div>
       <p>{current.rule}</p>
     </div>
@@ -318,10 +326,13 @@
     border-radius: var(--radius);
     background: var(--surface);
   }
+  .math-line {
+    margin-bottom: var(--s-2);
+    overflow-x: auto;
+  }
   .formula {
     font-size: var(--text-xs);
-    color: var(--accent);
-    font-weight: 550;
+    color: var(--fg-muted);
   }
   .note-box p {
     margin: var(--s-2) 0 0;
