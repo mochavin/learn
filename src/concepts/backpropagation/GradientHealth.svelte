@@ -1,6 +1,6 @@
 <script>
   import Figure from '$lib/components/Figure.svelte';
-  import Math from '$lib/components/Math.svelte';
+  import Formula from '$lib/components/Formula.svelte';
   import { info } from '$lib/info/info.svelte.js';
 
   const LAYERS = 8;
@@ -151,7 +151,7 @@
 
   <div class="sim">
     <div class="chain-eq">
-      <Math tex={String.raw`\left|\frac{\partial L}{\partial z_1}\right| = \left|\frac{\partial L}{\partial z_8}\right| \prod_{k=1}^{8} \left|w_k \, f'(z_k)\right|`} />
+      <Formula tex={String.raw`\left|\frac{\partial L}{\partial z_1}\right| = \left|\frac{\partial L}{\partial z_8}\right| \prod_{k=1}^{8} \left|w_k \, f'(z_k)\right|`} />
     </div>
 
     <div class="direction-note mono">

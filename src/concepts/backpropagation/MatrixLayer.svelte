@@ -1,6 +1,6 @@
 <script>
   import Figure from '$lib/components/Figure.svelte';
-  import Math from '$lib/components/Math.svelte';
+  import Formula from '$lib/components/Formula.svelte';
   import { info } from '$lib/info/info.svelte.js';
 
   // Concrete mini-batch: B = 2 examples, D_in = 3 features, D_out = 2 neurons.
@@ -228,7 +228,7 @@
 
     <div class="note-box" aria-live="polite">
       <div class="math-line">
-        <Math accent tex={current.tex} />
+        <Formula accent tex={current.tex} />
       </div>
       <div class="formula mono">{current.formula}</div>
       <p>{current.rule}</p>

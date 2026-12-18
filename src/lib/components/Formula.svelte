@@ -4,9 +4,9 @@
 
   /**
    * Renders a LaTeX math expression via KaTeX.
-   * - Inline: <Math tex={String.raw`\frac{\partial L}{\partial w}`} />
+   * - Inline: <Formula tex={String.raw`\frac{\partial L}{\partial w}`} />
    * - Block (with optional code equivalent):
-   *   <Math display tex={String.raw`w_{\text{new}} = w - \eta \frac{\partial L}{\partial w}`} code="w_new = w - lr * (dL/dw)" />
+   *   <Formula display tex={String.raw`w_{\text{new}} = w - \eta \frac{\partial L}{\partial w}`} code="w_new = w - lr * (dL/dw)" />
    */
   let { tex, display = false, code = '', accent = false } = $props();
 

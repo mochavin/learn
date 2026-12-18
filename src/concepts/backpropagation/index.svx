@@ -8,7 +8,7 @@ updated: 2026-12-18
 ---
 
 <script>
-  import Math from '$lib/components/Math.svelte';
+  import Formula from '$lib/components/Formula.svelte';
   import TrainingStep from './TrainingStep.svelte';
   import ReverseVsForward from './ReverseVsForward.svelte';
   import MatrixLayer from './MatrixLayer.svelte';
@@ -24,8 +24,8 @@ Training a neural network means adjusting millions of weights so its predictions
 Every training iteration has three distinct stages. Mixing up the second and third is one of the most common points of confusion when learning neural networks:
 
 - *Forward pass*: push input `x` through the network to get a prediction `a`, then evaluate a scalar *loss* `L` that measures how far `a` is from the target `y`. Every operation caches its inputs in memory.
-- *Backward pass (backpropagation)*: starting at <Math tex={String.raw`\frac{\partial L}{\partial L} = 1`} />, apply the chain rule from output to input to compute the gradient <Math tex={String.raw`\frac{\partial L}{\partial w}`} /> (`dL/dw`) for every learnable parameter `w`. Backpropagation *does not change any weights*; it only computes derivatives.
-- *Parameter update (gradient descent)*: the optimizer uses those gradients to nudge each weight in the opposite direction: <Math tex={String.raw`w_{\text{new}} = w - \eta \frac{\partial L}{\partial w}`} /> (`w_new = w - lr * (dL/dw)`).
+- *Backward pass (backpropagation)*: starting at <Formula tex={String.raw`\frac{\partial L}{\partial L} = 1`} />, apply the chain rule from output to input to compute the gradient <Formula tex={String.raw`\frac{\partial L}{\partial w}`} /> (`dL/dw`) for every learnable parameter `w`. Backpropagation *does not change any weights*; it only computes derivatives.
+- *Parameter update (gradient descent)*: the optimizer uses those gradients to nudge each weight in the opposite direction: <Formula tex={String.raw`w_{\text{new}} = w - \eta \frac{\partial L}{\partial w}`} /> (`w_new = w - lr * (dL/dw)`).
 
 ## The computational graph and local rules
 
@@ -33,20 +33,20 @@ A neural network is just a long composition of simple operations: multiply, add,
 
 The beauty of a computational graph is that *no node needs to know the rest of the network*. Every node follows the exact same chain rule formula:
 
-<Math display tex={String.raw`\text{downstream gradient} = \text{upstream gradient} \times \text{local derivative}`} code="downstream_gradient = upstream_gradient * local_derivative" />
+<Formula display tex={String.raw`\text{downstream gradient} = \text{upstream gradient} \times \text{local derivative}`} code="downstream_gradient = upstream_gradient * local_derivative" />
 
-Suppose a node computes <Math tex={String.raw`o = f(u, v)`} /> (`out = f(u, v)`). During the backward pass, the next node hands it the *upstream gradient* <Math tex={String.raw`\frac{\partial L}{\partial o}`} />. The node multiplies that number by its own *local derivatives* (<Math tex={String.raw`\frac{\partial o}{\partial u}`} /> and <Math tex={String.raw`\frac{\partial o}{\partial v}`} />) and passes the results backward:
+Suppose a node computes <Formula tex={String.raw`o = f(u, v)`} /> (`out = f(u, v)`). During the backward pass, the next node hands it the *upstream gradient* <Formula tex={String.raw`\frac{\partial L}{\partial o}`} />. The node multiplies that number by its own *local derivatives* (<Formula tex={String.raw`\frac{\partial o}{\partial u}`} /> and <Formula tex={String.raw`\frac{\partial o}{\partial v}`} />) and passes the results backward:
 
-<Math display tex={String.raw`\frac{\partial L}{\partial u} = \frac{\partial L}{\partial o} \cdot \frac{\partial o}{\partial u}, \qquad \frac{\partial L}{\partial v} = \frac{\partial L}{\partial o} \cdot \frac{\partial o}{\partial v}`} code={`dL/du = (dL/dout) * (dout/du)\ndL/dv = (dL/dout) * (dout/dv)`} />
+<Formula display tex={String.raw`\frac{\partial L}{\partial u} = \frac{\partial L}{\partial o} \cdot \frac{\partial o}{\partial u}, \qquad \frac{\partial L}{\partial v} = \frac{\partial L}{\partial o} \cdot \frac{\partial o}{\partial v}`} code={`dL/du = (dL/dout) * (dout/du)\ndL/dv = (dL/dout) * (dout/dv)`} />
 
 That single rule reduces almost all of deep learning to four elementary gates:
 
 | Gate | Forward (math / code) | Local derivative | Backward behavior |
 |---|---|---|---|
-| Add | <Math tex={String.raw`z = p + b`} /> (`z = p + b`) | <Math tex={String.raw`\frac{\partial z}{\partial p} = 1,\ \frac{\partial z}{\partial b} = 1`} /> | *Distributor*: copies upstream gradient <Math tex={String.raw`\frac{\partial L}{\partial z}`} /> unchanged to both inputs. |
-| Multiply | <Math tex={String.raw`p = w \cdot x`} /> (`p = w * x`) | <Math tex={String.raw`\frac{\partial p}{\partial w} = x,\ \frac{\partial p}{\partial x} = w`} /> | *Switcher*: multiplies upstream gradient by the _other_ cached input. |
-| ReLU | <Math tex={String.raw`a = \max(0, z)`} /> (`max(0, z)`) | <Math tex={String.raw`\frac{\partial a}{\partial z} = \begin{cases} 1 & z > 0 \\ 0 & z \le 0 \end{cases}`} /> | *Valve*: passes upstream gradient through if open, blocks it (`0`) if closed. |
-| Half-MSE Loss | <Math tex={String.raw`L = \tfrac{1}{2}(a - y)^2`} /> (`0.5 * (a - y)^2`) | <Math tex={String.raw`\frac{\partial L}{\partial a} = a - y`} /> | *Error seed*: positive when prediction `a` is too high, negative when too low. |
+| Add | <Formula tex={String.raw`z = p + b`} /> (`z = p + b`) | <Formula tex={String.raw`\frac{\partial z}{\partial p} = 1,\ \frac{\partial z}{\partial b} = 1`} /> | *Distributor*: copies upstream gradient <Formula tex={String.raw`\frac{\partial L}{\partial z}`} /> unchanged to both inputs. |
+| Multiply | <Formula tex={String.raw`p = w \cdot x`} /> (`p = w * x`) | <Formula tex={String.raw`\frac{\partial p}{\partial w} = x,\ \frac{\partial p}{\partial x} = w`} /> | *Switcher*: multiplies upstream gradient by the _other_ cached input. |
+| ReLU | <Formula tex={String.raw`a = \max(0, z)`} /> (`max(0, z)`) | <Formula tex={String.raw`\frac{\partial a}{\partial z} = \begin{cases} 1 & z > 0 \\ 0 & z \le 0 \end{cases}`} /> | *Valve*: passes upstream gradient through if open, blocks it (`0`) if closed. |
+| Half-MSE Loss | <Formula tex={String.raw`L = \tfrac{1}{2}(a - y)^2`} /> (`0.5 * (a - y)^2`) | <Formula tex={String.raw`\frac{\partial L}{\partial a} = a - y`} /> | *Error seed*: positive when prediction `a` is too high, negative when too low. |
 
 If a single value fans out to two branches in the forward pass, its total gradient in the backward pass is simply the *sum* of the gradients arriving from each branch (the multivariable chain rule).
 
@@ -75,9 +75,9 @@ Once backpropagation finishes, every weight `w` has a number `dL/dw` attached to
 
 *Gradient descent* turns that sign and magnitude into a concrete update:
 
-<Math display tex={String.raw`w_{\text{new}} = w - \eta \frac{\partial L}{\partial w}, \qquad b_{\text{new}} = b - \eta \frac{\partial L}{\partial b}`} code={`w_new = w - lr * (dL/dw)\nb_new = b - lr * (dL/db)`} />
+<Formula display tex={String.raw`w_{\text{new}} = w - \eta \frac{\partial L}{\partial w}, \qquad b_{\text{new}} = b - \eta \frac{\partial L}{\partial b}`} code={`w_new = w - lr * (dL/dw)\nb_new = b - lr * (dL/db)`} />
 
-Here <Math tex={String.raw`\eta`} /> (`lr`) is the *learning rate* (a small positive constant such as `0.01` or `0.001`). Subtracting <Math tex={String.raw`\eta \frac{\partial L}{\partial w}`} /> always moves downhill:
+Here <Formula tex={String.raw`\eta`} /> (`lr`) is the *learning rate* (a small positive constant such as `0.01` or `0.001`). Subtracting <Formula tex={String.raw`\eta \frac{\partial L}{\partial w}`} /> always moves downhill:
 
 - In the hero example, `dL/dw = +0.80` (loss rises if `w` grows). With `lr = 0.1`, `w` drops from `0.80` to `0.72`.
 - That single step moves the prediction `a` from `1.40` down to `1.20` (closer to target `y = 1.0`), cutting the loss from `0.08` to `0.02`.
@@ -88,11 +88,11 @@ Choosing `lr` is a trade-off. If `lr` is too small, training crawls. If `lr` is 
 
 Real networks do not run one scalar neuron on one example at a time. A dense (linear) layer processes a *mini-batch* of `B` examples simultaneously, mapping `D_in` input features to `D_out` output neurons using matrices:
 
-<Math display tex={String.raw`\mathbf{Z} = \mathbf{X}\mathbf{W} + \mathbf{b}`} code="Z = X @ W + b" />
+<Formula display tex={String.raw`\mathbf{Z} = \mathbf{X}\mathbf{W} + \mathbf{b}`} code="Z = X @ W + b" />
 
-Here `X` has shape `(B, D_in)`, `W` has shape `(D_in, D_out)`, `b` has shape `(1, D_out)`, and `Z` has shape `(B, D_out)`. When the upstream gradient <Math tex={String.raw`\frac{\partial L}{\partial \mathbf{Z}}`} /> (`dZ`, also shape `(B, D_out)`) arrives from the next layer, we need three gradients:
+Here `X` has shape `(B, D_in)`, `W` has shape `(D_in, D_out)`, `b` has shape `(1, D_out)`, and `Z` has shape `(B, D_out)`. When the upstream gradient <Formula tex={String.raw`\frac{\partial L}{\partial \mathbf{Z}}`} /> (`dZ`, also shape `(B, D_out)`) arrives from the next layer, we need three gradients:
 
-<Math display tex={String.raw`\frac{\partial L}{\partial \mathbf{W}} = \mathbf{X}^\top \frac{\partial L}{\partial \mathbf{Z}}, \qquad \frac{\partial L}{\partial \mathbf{X}} = \frac{\partial L}{\partial \mathbf{Z}} \mathbf{W}^\top, \qquad \frac{\partial L}{\partial \mathbf{b}} = \sum_{i=1}^{B} \frac{\partial L}{\partial \mathbf{Z}_{i,:}}`} code={`dW = X.T @ dZ\ndX = dZ @ W.T\ndb = dZ.sum(axis=0, keepdims=True)`} />
+<Formula display tex={String.raw`\frac{\partial L}{\partial \mathbf{W}} = \mathbf{X}^\top \frac{\partial L}{\partial \mathbf{Z}}, \qquad \frac{\partial L}{\partial \mathbf{X}} = \frac{\partial L}{\partial \mathbf{Z}} \mathbf{W}^\top, \qquad \frac{\partial L}{\partial \mathbf{b}} = \sum_{i=1}^{B} \frac{\partial L}{\partial \mathbf{Z}_{i,:}}`} code={`dW = X.T @ dZ\ndX = dZ @ W.T\ndb = dZ.sum(axis=0, keepdims=True)`} />
 
 Switch between the four operations below to inspect the exact numbers and shapes:
 
@@ -110,13 +110,13 @@ In practice, when the loss averages over the mini-batch (`L = (1/B) * sum L_i`),
 
 In an `L`-layer network, the chain rule multiplies local derivatives all the way from the loss back to layer 1:
 
-<Math display tex={String.raw`\frac{\partial L}{\partial z_1} = \frac{\partial L}{\partial z_L} \cdot \frac{\partial z_L}{\partial z_{L-1}} \cdots \frac{\partial z_2}{\partial z_1} = \frac{\partial L}{\partial z_L} \prod_{k=2}^{L} \frac{\partial z_k}{\partial z_{k-1}}`} code="dL/dz_1 = (dL/dz_L) * (dz_L/dz_{L-1}) * ... * (dz_2/dz_1)" />
+<Formula display tex={String.raw`\frac{\partial L}{\partial z_1} = \frac{\partial L}{\partial z_L} \cdot \frac{\partial z_L}{\partial z_{L-1}} \cdots \frac{\partial z_2}{\partial z_1} = \frac{\partial L}{\partial z_L} \prod_{k=2}^{L} \frac{\partial z_k}{\partial z_{k-1}}`} code="dL/dz_1 = (dL/dz_L) * (dz_L/dz_{L-1}) * ... * (dz_2/dz_1)" />
 
 Each hop multiplies the running gradient by a weight factor and an activation derivative `f'(z)`. Multiplying the same kind of number `L` times behaves exponentially. Experiment with an 8-layer chain below:
 
 <GradientHealth />
 
-- *Vanishing gradients*: classic activations like <Math tex={String.raw`\sigma(z) = \frac{1}{1 + e^{-z}}`} /> (`sigmoid(z)`) squash large inputs flat. Its derivative <Math tex={String.raw`\sigma'(z) = \sigma(z)(1 - \sigma(z))`} /> is at most `0.25` (at `z = 0`) and approaches `0` at the tails. Multiplying by `0.25` across 8 layers shrinks the gradient by <Math tex={String.raw`0.25^8 \approx 1.5 \times 10^{-5}`} />. Early layers receive almost zero signal and barely train.
+- *Vanishing gradients*: classic activations like <Formula tex={String.raw`\sigma(z) = \frac{1}{1 + e^{-z}}`} /> (`sigmoid(z)`) squash large inputs flat. Its derivative <Formula tex={String.raw`\sigma'(z) = \sigma(z)(1 - \sigma(z))`} /> is at most `0.25` (at `z = 0`) and approaches `0` at the tails. Multiplying by `0.25` across 8 layers shrinks the gradient by <Formula tex={String.raw`0.25^8 \approx 1.5 \times 10^{-5}`} />. Early layers receive almost zero signal and barely train.
 - *Exploding gradients*: if layer weights are initialized too large so the average multiplier exceeds `1`, repeated multiplication grows exponentially (`1.6^8 = 43`, and `1.6^30 = 1.3 million`). Weight updates blow up, loss spikes, and floating-point values overflow to `NaN`.
 - *Dead ReLU*: ReLU fixes sigmoid's `0.25` ceiling by having slope `1` for `z > 0`. However, if a neuron's weights shift so `z <= 0` for every training example, its local derivative is `0`, its gradient is permanently `0`, and it can never recover.
 
