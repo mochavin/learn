@@ -110,7 +110,7 @@ In practice, when the loss averages over the mini-batch (`L = (1/B) * sum L_i`),
 
 In an `L`-layer network, the chain rule multiplies local derivatives all the way from the loss back to layer 1:
 
-<Formula display tex={String.raw`\frac{\partial L}{\partial z_1} = \frac{\partial L}{\partial z_L} \cdot \frac{\partial z_L}{\partial z_{L-1}} \cdots \frac{\partial z_2}{\partial z_1} = \frac{\partial L}{\partial z_L} \prod_{k=2}^{L} \frac{\partial z_k}{\partial z_{k-1}}`} code="dL/dz_1 = (dL/dz_L) * (dz_L/dz_{L-1}) * ... * (dz_2/dz_1)" />
+<Formula display tex={String.raw`\frac{\partial L}{\partial z_1} = \frac{\partial L}{\partial z_L} \cdot \frac{\partial z_L}{\partial z_{L-1}} \cdots \frac{\partial z_2}{\partial z_1} = \frac{\partial L}{\partial z_L} \prod_{k=2}^{L} \frac{\partial z_k}{\partial z_{k-1}}`} code={'dL/dz_1 = (dL/dz_L) * (dz_L/dz_{L-1}) * ... * (dz_2/dz_1)'} />
 
 Each hop multiplies the running gradient by a weight factor and an activation derivative `f'(z)`. Multiplying the same kind of number `L` times behaves exponentially. Experiment with an 8-layer chain below:
 
